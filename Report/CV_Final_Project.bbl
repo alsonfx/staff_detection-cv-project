@@ -1,0 +1,46 @@
+\begin{thebibliography}{1}
+
+\bibitem{5539960}
+David~S. Bolme, J.~Ross Beveridge, Bruce~A. Draper, and Yui~Man Lui.
+\newblock Visual object tracking using adaptive correlation filters.
+\newblock In {\em 2010 IEEE Computer Society Conference on Computer Vision and
+  Pattern Recognition}, pages 2544--2550, 2010.
+
+\bibitem{opencv_library}
+G.~Bradski.
+\newblock The opencv library.
+\newblock {\em Dr. Dobb's Journal of Software Tools}, 2000.
+
+\bibitem{Jocher2022}
+Glenn Jocher, Ayush Chaurasia, Alex Stoken, Jirka Borovec, NanoCode012, Yonghye
+  Kwon, Kalen Michael, TaoXie, Jiacong Fang, imyhxy, Lorna, Zeng Yifu, Colin
+  Wong, Abhiram V, Diego Montes, Zhiqiang Wang, Cristi~Fati andJebastin Nadar,
+  Laughing, UnglvKitDe, Victor Sonck, tkianai, yxNONG, Piotr Skalski, Adam
+  Hogan, Dhruv Nair, Max Strobel, and Mrinal Jain.
+\newblock ultralytics/yolov5: v7.0 - yolov5 sota realtime instance
+  segmentation, 2022.
+
+\bibitem{10.1145/3545609}
+Jiaying Lin, Xin Tan, Ke~Xu, Lizhuang Ma, and Rynson~W.H. Lau.
+\newblock Frequency-aware camouflaged object detection.
+\newblock {\em ACM Trans. Multimedia Comput. Commun. Appl.}, jun 2022.
+\newblock Just Accepted.
+
+\bibitem{Liu_Huang_Luo_Huang_Liu_Chen_Feng_Chen_Yu_Yang_2021}
+Yang Liu, Anbu Huang, Yun Luo, He~Huang, Youzhi Liu, Yuanyuan Chen, Lican Feng,
+  Tianjian Chen, Han Yu, and Qiang Yang.
+\newblock Federated learning-powered visual object detection for safety
+  monitoring.
+\newblock {\em AI Magazine}, 42(2):19--27, Oct. 2021.
+
+\bibitem{Russel2021}
+Stuart Russell and Peter Norvig.
+\newblock {\em Artificial Intelligence: A Modern Approach}.
+\newblock Prentice Hall, 4 edition, 2021.
+
+\bibitem{Szeliski2022}
+Richard Szeliski.
+\newblock {\em Computer Vision: Algorithms and Applications}.
+\newblock Springer, 2 edition, 2022.
+
+\end{thebibliography}

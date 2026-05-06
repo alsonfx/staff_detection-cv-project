@@ -1,0 +1,401 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{indentfirst}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{wrapfig}
+
+\graphicspath{{./images/}}
+
+\setlength{\parindent}{1em}
+\setlength{\parskip}{1em}
+\renewcommand{\baselinestretch}{0.5}
+
+\titleformat{\section}[block]{\Large\bfseries\filcenter}{}{1em}{}
+\titleformat{\subsection}[hang]{\bfseries}{}{1em}{}
+
+\begin{document}
+
+\title{Front Desk Detection/Tracking System}
+\author{Albert Alvarez\\UTEP Doctoral Student\\aalvarez2@miners.utep.edu}
+\date{December 6, 2022}
+\maketitle
+
+\newpage
+\section*{Introduction}
+\paragraph{}
+Computer vision has many real world application in the business realm which 
+makes the topic fascinating. The basic problem we are trying to solve is that of 
+a business owner who is concerned with missed business opportunities due to 
+staff leaving their post or station of duty. We will look at the security video 
+footage from the front entrance of a local small business which includes the 
+front desk area of the business. We will attempt to identify front desk staff 
+from a single image first and then we will attempt to track the staff member 
+through security footage. Put simply, the problem requires us to do two things: 
+object detection and object tracking. Using both object detection and tracking 
+we will extract pertinent information that can be supplied to the business owner 
+to be used at their discretion.
+\paragraph{}
+The first step in solving this problem is object detection. The object we want 
+to detect is a \emph{staff member}. Common approaches to detecting objects 
+consists of feature extraction, segmentation, and image classification. A 
+\textbf{feature} is a number obtained by applying a simple computations to an 
+image \cite{Russel2021} in such a way that the feature can then be interpreted 
+directly from a program. Segmentation of images is the process of breaking an 
+image into groups of similar pixels \cite{Russel2021}. Image classification is 
+when we correctly classify objects from an image. In recent years image 
+classification has been done with convolution neural networks (CNN) due to the 
+explosion of data used to train these networks \cite{Russel2021}. For our 
+problem, we will utilize an existing image classification CNN model called 
+Yolov5 \cite{Jocher2022} to detect the people within an image and 
+then we will apply a custom implementation of feature extraction and image 
+segmentation to extract the specific color of the staff uniform in order to 
+identify the person as a staff member. This will allow us to correctly detect 
+the \emph{staff member} object.
+\paragraph{}
+The second step is being able to continuously track the \emph{staff member} 
+object that we correctly identified through object detection in a video. 
+Althought there are several methods to track objects from one frame to the next 
+in a video, we will utilize the Minimum Output Sum of Squared Error (Mosse) 
+filter as described in \emph{Visual Ojbect Tracking using Adaptive Correlations 
+Filters} \cite{5539960} to track staff members that we detect in the frames of a 
+video. Mosse is a filter based tracking model that models the appearance of 
+objects using filters trained on example images \cite{5539960}. To improve the 
+speed of the tracker a fast fourier transform (FFT) is applied to the input 
+image and therefore the correlation becomes an elementwise multiplication in the 
+fourier domain. Once the correlation output has been created, an inverse FFT is 
+applied to return the output to the spatial domain. Once we obtain the output 
+from the FFT the last step in the Mosse is to minimize the sum of squared (SSE) 
+over the output. In our solution we will implemented a Mosse tracker found 
+within the OpenCV \cite{opencv_library} library. Documentation and details on 
+how the Mosse filter works to track objects can be found in 
+\cite{5539960, opencv_library}. We also utilized a multi-tracker found in the 
+OpenCV library to enable us to track multiple objects within our frames. After 
+comparing and contrasting trackers, we only used Mosse trackers in testing.
+\paragraph{}
+The last part of our project consists of creating viable applications and uses 
+of the object detection and tracking system. Some possible uses would be to 
+implement a timer that can be used for analysis by managers to determine hours 
+of operation and how much staff should be working at a given time. Another would 
+be to send an alert to a supervisor or manager regarding the amount of time a 
+station goes unmanned by on duty staff members. The possibilities are endless, 
+but first we will focus on the object detection and tracking of objects.
+
+\section*{Computer Vision Implementation}
+\subsection{Overview of Implementation}
+\paragraph{}
+Our implementation included both object detection and object tracking. The 
+first challenge faced as we began our implementation was the time constraint and 
+lack of data to sufficiently train a CNN to detect staff members within an 
+image. We would have needed thousands of images of the front desk staff in a 
+variety of positions wearing staff shirts in order to properly label all the 
+images such that a CNN model would be able to detect staff members from any 
+image we fed into the model. This would have been the ideal solution because 
+CNNs produce very successful classification systems, however, some of the more 
+historic CNNs were trained with over 14 million images \cite{Russel2021} and we
+didn't have the luxury of collecting anywhere near that much data.
+\paragraph{}
+We had to look into other ways of detecting staff objects from our images. We 
+decided to breakdown the problem into two steps. The steps were: 1 detect a 
+person in an image and place bounding boxes on the persons in the image and 2. 
+extract an image from the bounding box and determing if the person in the image 
+was a staff member. By breaking the solution down into two steps we were able to 
+use an existing model to extract the persons from an image and then focus on 
+implemention of a solution that correctly identified a staff member from the 
+images of the people we extracted from the video frames.
+\subsection{Objection Detection using YOLOV5}
+\paragraph{}
+YoloV5 is an object detection algorithm that divides images into a grid system 
+and then each cell in the grid is responsible for detecting objects within 
+itself \cite{Jocher2022}. More information on how the YoloV5 model works can be 
+found in the documentation at https://docs.ultralytics.com. YoloV5 comes with 
+several pretrained models and sets of weights, but in our tests we obtained the 
+highest levels of confidence in our images and frames using the 
+\emph{yolov5x.pt} pretrained model. This increased the runtime of our program, 
+but the result were greatly improved and therefore we thought it was best to 
+continue with the larger set. When YoloV5 detects object it is return as an 
+array with a bounding box, class, name, and confidence level \cite{Jocher2022}. 
+The confidence level describe how confident the detection algorithm believes the 
+object detect belongs to the given class. There are hundreds of classes within 
+the YoloV5 pretrained model \emph{yolov5x.pt}, but were concerned only with the 
+\emph{"person"} class. After various experimentation we decided to only allow 
+those \emph{"person"} objects detected with greater than $0.8$ confidence levels 
+because this resulted in the most reliable bounding boxes to be used for 
+generating individual employee images. This is also noted in figure 
+\ref{fig:yolo_figures} where green boxes denote confidence levels above $0.8$.
+\begin{figure}[ht]
+    \centering
+    \begin{subfigure}{0.4\textwidth}
+        \includegraphics[width=0.9\linewidth, height=6cm]{no_employees.png} 
+        \caption{Before YoloV5}
+        \label{fig:no_yolo}
+    \end{subfigure}
+    \begin{subfigure}{0.4\textwidth}
+        \includegraphics[width=0.9\linewidth, height=6cm]{no_employees_yolo.png}
+        \caption{After YOLOV5}
+        \label{fig:yolo_labels}
+    \end{subfigure}
+    
+    \caption{Comparisson of person objects detected using YOLOV5}
+    \label{fig:yolo_figures}
+\end{figure}
+
+\subsection{Object Detection by color}
+\paragraph{}
+Once we were able to identify all the people in the original image and place 
+bounding boxes around them, we then proceeded to extract images from the 
+original picture that consisted of the bounding box for each person identified 
+in the original picture. For each image of a person extracted we then had to 
+determine if the person was a staff member or not. In our case the most 
+distinguishing feature we could use to determine if the person was a staff 
+member or not was the color of the staff shirt. 
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.25\textwidth, angle=-90]{images/staff_shirt.jpg}
+    \caption{Picture of a Staff Shirt}
+    \label{fig:staff_shirt}
+\end{figure}
+\paragraph{}
+Our approach to extracting the color was as follows:
+\begin{enumerate}
+    \item Using the staff shirt image we extracted the RGB color of the shirt
+    \item Create a mask array of all zeros that had the same shape of the image 
+          of the person
+    \item For each pixel location in the person image that had the RGB color of 
+          the staff shirt we converted the corresponding mask pixel to a value 
+          of one
+    \item We counted the total amount of pixils in the image of the employee 
+          that matched the color of the "staff shirt"
+    \item If the pixel count exceeded $1\%$ of the total area of the image, we 
+          labeled the person as a staff member
+\end{enumerate}
+This was a very simple approach and during testing the masking performed really 
+well. From an image of an individual sitting in a chair we could extract and 
+easily identify a staff shirt. This is demonstrated in figure \ref{fig:testing} 
+where figure \ref{fig:staff_not_detected} shows that a person without a staff 
+shirt will not be classified as staff. The two boxes below the person sitting 
+are black which shows that the color mask and the image mask both are empty when 
+the detector does not spot the shirt color. In figure \ref{fig:staff_detected} 
+we can see the same person sitting but this time wearing a staff shirt. In the 
+color mask and image mask we can easily detect the color of the shirt and 
+therefore identify the person as a staff member.
+\begin{figure}[ht]
+    \centering
+    \begin{subfigure}{0.3\textwidth}
+        \includegraphics[width=0.9\linewidth, height=6cm]{non_staff.png} 
+        \caption{Staff Not Detected}
+        \label{fig:staff_not_detected}
+    \end{subfigure}
+    \begin{subfigure}{0.3\textwidth}
+        \includegraphics[width=0.9\linewidth, height=6cm]{staff.png}
+        \caption{Staff Detected}
+        \label{fig:staff_detected}
+    \end{subfigure}
+    
+    \caption{Extraction of staff shirt color}
+    \label{fig:testing}
+\end{figure}
+\paragraph{}
+Once we proceeded to test our color extractor on actual images from the CCTV 
+footage, the detector performed very poorly due to the RGB values being too 
+exact and the the staff shirt color appearing to be slightly different colors in 
+various lighting. To solve this issue we converted all frames into Hue, 
+Saturation, Value (HSV) images. With the use of HSV we were able to correctly 
+identify the staff shirt color through a range of values which performed well in 
+various lightings and values.
+\paragraph{}
+The next challenge we faced was determing the pixel count required to accurately 
+classify a person as a staff member with confidence. We were fortunate enough 
+that nobody outside staff entered the region of interested and due to the unique 
+color of the shirt, we just asumed anyone wearing the color was staff. If 
+any person entered the region of interest and had more than $1\%$ of the color 
+showing anywhere in the frame, we labelled them as a staff member. In 
+\ref{fig:employees} we can see examples of how the model performed on a variety 
+of staff employee images taken from our CCTV footage. There is a lot of room for 
+improvement on this portion of the project as there are more viable ways to 
+determine if the color pertain to a shirt instead of just being detected in the 
+image.
+\begin{figure}[ht]
+    \centering
+    \includegraphics[height=0.25\textwidth]{employees.png}
+    \caption{Example of images of persons extracted from CCTV frame with color 
+             mask applied}
+    \label{fig:employees}
+\end{figure}
+\paragraph{}
+The last challenged we faced was that the images of the people that we extracted 
+were also in various lightings. In figure \ref{fig:employees} we can make note 
+some of the images are dark. In our set of thirty test images, the lighting 
+differences and different positions of the staff made it much harder to just 
+detect staff solely on the color of their shirts. The changes in the position 
+and of the lighting made it harder for our detector to spot and match the exact 
+color of the shirt on the images of the person. This greatly lessened the 
+success of our results as shown in table \ref{table:results}. There are two 
+possible solutions and alternatives to this. Instead of working solely on the 
+RGB color values of the shirt, we should instead implment an HSV which utilizes 
+the hue of the color to better identify various shades of the same color. When 
+using the hue of the color a broader range can be detected in various lightings 
+\cite{Szeliski2022}.
+\begin{table}[ht]
+    \begin{center}
+        \begin{tabular}{||c c c c||} 
+            \hline
+            Image & Forward/Backward Facing & Side Facing & Covered Shirt \\ [0.5ex] 
+            \hline\hline
+            1 & True & True & True \\ 
+            \hline
+            2 & True & False & False \\
+            \hline
+            3 & True & False & False \\
+            \hline
+            4 & False & False & True \\
+            \hline
+            5 & True & False & False \\
+            \hline
+            6 & True & False & True \\
+            \hline
+            7 & True & False & True \\
+            \hline
+            8 & False & False & False \\
+            \hline
+            9 & True & False & True \\
+            \hline
+            10 & True & True & False \\ [1ex]
+            \hline
+        \end{tabular}
+        \caption{\label{table:results} Table of Results}
+    \end{center}
+\end{table}
+\subsection{Objection Tracking using OpenCV}
+\paragraph{}
+The final part of our implementation consisted of object tracking. We utilized 
+OpenCV as described in \cite{opencv_library} to create a multi-object tracker 
+that could then follow/track staff members through a CCTV system. The tracker 
+used was a M of Sum Squared Error (Mosse) tracker. We implemented this through 
+the use of the OpenCV library and made some enhancements to ensure it worked 
+properly. The Mosse tracker performed best when a bounding boxes surrounded the 
+entire body of the person. This was another reason that when we detected persons 
+using the YoloV5 model we only allowed those objects detected with high 
+confidence levels. We were also able to modify the tracking system 
+implementation to count the number of staff that were within a region of 
+interest (the front desk) and determine how long the region of interest was left 
+unmanned. This part of the project consumed a great amount of time learning, but  
+understanding object tracking was useful for overall understanding the 
+applications of object detection in multiple real world applications.
+\subsection{Summary of Implementation}
+\paragraph{}
+In the end, we learned that object detection and object tracking in the field of 
+Computer Vision is very challenging. In order to extract features from images 
+we have to be creative in the choices and decisions we make when implementing 
+object detection models. At each step a new problem arose and we were barely 
+scratching the surface on how object detection works. This also shed light on 
+the need for large amounts of data to improve existing models or to create 
+custom models. Through reading the YoloV5 documentation we learned that it is 
+possible to train the model using a custom dataset which could be another 
+alternative to solving this problem. Since 2010, visual recognition has 
+undergone the largest changes and fastest development due in large part to the 
+availability of much larger labeled datasets as well as breakthroughs in deep 
+learning \cite{Szeliski2022}. In the next section we explore some of the more 
+recent applications and advancement in object detection.
+
+\section*{Recent Applications of Object Detection in AI}
+\subsection{Review: Federated Learning-powered Visual Object Detection for Safety Monitoring}
+\paragraph{}
+In the paper \emph{Federated Learning-powered Visual Object Detection for Safety 
+Monitoring} the authors attempt to tackle two problems in the field: 1. the 
+problem associated with the large amounts of data required to train models and 
+2. the problem associated with abiding to privacy laws with regard to the 
+storage of large amounts of data collected for the purpose of training 
+\cite{Liu_Huang_Luo_Huang_Liu_Chen_Feng_Chen_Yu_Yang_2021}. The solution 
+proposed is a novel approach called federated learning. The federated learning 
+paradigm would allow models to be trained from distributed datasets without 
+requiring data to leave their source 
+\cite{Liu_Huang_Luo_Huang_Liu_Chen_Feng_Chen_Yu_Yang_2021}. There are three main 
+steps in federated learning which are: 1. crowdsourcing image annotations, 2. 
+federated model training, and 3. federated model update.
+\paragraph{}
+This is a novel approach because in order to train models users typically need 
+to transfer datasets to local servers or computers and then from there they 
+train their models. With the federated learning, users would be able to train 
+their models without having to move datasets to their local servers. This also 
+would allow federated learning to create global models that can be used by users 
+to complete inference tasks. These large global models could outperform existing 
+models over time as more and more users add their trained models to the 
+federated learning servers. The authors of the paper coverted the 
+YoloV3 (a previous version of the YoloV5 model discussed and used in our 
+implementation and experimentation) and created federated YoloV3 (FedYoloV3) 
+model. Once enough local annotations of images had been sent to FedYoloV3 to the 
+federated servers, with one round of end-to-end training, FedYoloV3 was able to 
+identify the position of the bounding box as well as the class for target object 
+in an image \cite{Liu_Huang_Luo_Huang_Liu_Chen_Feng_Chen_Yu_Yang_2021}.
+\paragraph{}
+The primary contribution of the paper was that the authors were able to create 
+a real world application of the federated learning and the global model created 
+known as FedVision was used by three different companies in industry. Under the 
+new system the FedVision platform was more efficient, maintained data privacy 
+(since data doesn't have to leave the machine with which they are collected), 
+and created greater cost-savings. All these benefits could be used in other 
+applications, but academia comes to mind almost instantly. Universities that 
+collaborate could collect, annotate, and train models locally and then a single 
+federated server could be updated with those training models to create a more 
+robust and open sourced model that can then be used for more research or a 
+wider variety of inference tasks.
+
+\subsection*{Review: Frequency-aware comouflaged Object Detection}
+\paragraph{}
+The paper \emph{Frequence-aware Comouflaged Object Detection} is a very recent 
+paper that attempts to solve the problem in object detection in which objects 
+that are very similar visually to their backgrounds or surroundings make it 
+difficult for object detection models to identify those objects. Historically 
+the approach to solving the problem has been to use salient object detection 
+(SOD) to find variations and then enhance those variations for the purpose of 
+creating distinguishing features. Camouflaged object detection (COD) focuses on 
+trying to detach objects that are similar from their backgrounds. The authors 
+of \cite{10.1145/3545609} propose a novel method of COD that utilizes low 
+frequencies in images and separates them from high frequencies in images to 
+correctly detect visually similar objects from their surroundings. The authors 
+refer to their model solution as FBNet.
+\paragraph{}
+Existing methods in COD aim to detect objects with similar patterns to their 
+natural habitats. Most of these models rely on hand-crafted, low-level features, 
+and they mainly focused on detecting camouflaged regions in given images 
+\cite{10.1145/3545609}. The method proposed in this paper is novel because it 
+doesn't rely on hand-crafted features but rather on frequency of COD in order 
+to actually create better output masks to identify camouflaged objects in an 
+image. The process consists of feeding multi-scale backbone features from 
+images as a foundation. These backbone features are passed to a frequency-aware 
+context aggregation (FACA) module that separates those backbone features by 
+their frequencies. The FACA model then feeds the output into an adaptive 
+frequency attention (AFA) mechanism to attempt to learn those features. This 
+then creates frequency aware features which are fed into a decoder that creates 
+the ouput masks. The authors repeated this process and eventually fed an input 
+of a comouflaged item and due to the frequency separtion the FBNet can identify 
+comouflaged items.
+\paragraph{}
+The main contribution of this paper is that the results of the new FACA based 
+COD outperformed existing models in detecting and creating output masks for 
+objects that blend in with their backgrounds. This new way of detecting hidden 
+objects in images can be useful in many applications to include security and 
+safety. Image if CCTV can be used to identify robbers approaching an building 
+through a dark alley that otherwise wouldn't alert staff of their presence. We 
+also think of the possibility of using the module on existing film of remote 
+and desolate regions. It is a daunting task for humans to stay focused in trying 
+to identify comouflaged objects/creatues, but with this module we could perhaps 
+discover species we didn't know existed or creatures that have been hidden from 
+our untrained eyes. No matter which direction we take, FACA in COD has many 
+possible uses moving forward.
+
+\section*{Conclusion}
+\paragraph{}
+In this paper we discussed how computer vision, specifically object detection 
+and object tracking, can be applied to real world problems. We then discussed 
+our implementation of an object detection and object tracking and applied it to 
+a real world application along with the challenges we faced and future possible 
+work to improve our the implementation. Lastly, we looked at some of the state 
+of the art advances in object detection that are currently being researched and 
+which are possible directions for future work in our current project.
+
+\newpage
+\bibliographystyle{plain}
+\bibliography{references.bib}
+\end{document}
